@@ -1,7 +1,8 @@
 # py2rely CLI flag reference
 
-This is a short summary of `py2rely <group> <cmd> --help` (py2rely 0.7). `*` marks a required flag and
-`[x]` is the default. If anything here disagrees with `--help` on the installed version, `--help` is
+This is a short summary of `py2rely <group> <cmd> --help` (py2rely 0.7). `*` marks a required flag,
+`[x]` is the default, and `BOOL` marks an option that needs a value (`True` or `False`). It is not a
+bare flag. If anything here disagrees with `--help` on the installed version, `--help` is
 correct.
 
 ## prepare
@@ -14,8 +15,8 @@ correct.
 - Filters: `-rids/--run-ids` (comma list) · `-vs/--voxel-size` (voxel size of the picked tomograms)
 - Tomogram dimensions: `-x` [4096] · `-y` [4096] · `-z` [1200]
 - Optics: `-v/--voltage` [300] · `-sa/--spherical-aberration` [2.7] · `-ac/--amplitude-contrast` [0.07] ·
-  `-og/--optics-group` [1] · `-ogn/--optics-group-name` [opticsGroup1] · `--relion5` (centered
-  coordinates, on by default)
+  `-og/--optics-group` [1] · `-ogn/--optics-group-name` [opticsGroup1] · `--relion5` BOOL [True]
+  (centered coordinates)
 
 ### prepare import-particles
 `*-i/--input` (STAR file with coordinates) · `-o/--output` [full_picks.star] · `-x/-y/-z` ·
@@ -32,7 +33,7 @@ correct.
 
 ### prepare combine-particles / combine-tilt-series
 `*-i/--input` (STAR files to merge) · `-o/--output` [input/full_picks.star |
-input/aligned_tilt_series.star] · `-sm/--skip-missing`
+input/aligned_tilt_series.star] · `-sm/--skip-missing` BOOL [False]
 
 ### prepare filter-unused-tilts
 `*-p/--particles` · `*-t/--tomograms`
@@ -42,7 +43,7 @@ input/aligned_tilt_series.star] · `-sm/--skip-missing`
   [input/full_picks.star] · `-ps/--tilt-series-pixel-size` [1.54] · `-o/--output` [sta_parameters.json]
 - Particle: `-s/--symmetry` [C1] · `-pd/--protein-diameter` [290] · `-lp/--low-pass` [50] (Å, for the
   reference template)
-- Pipeline: `-dg/--denovo-generation` (flag) · `-bs/--box-scaling` [2.0] · `-nc/--nclasses` [1] ·
+- Pipeline: `-dg/--denovo-generation` BOOL [False] · `-bs/--box-scaling` [2.0] · `-nc/--nclasses` [1] ·
   `-nim/--ninit-models` [1] · `-bl/--binning-list` [4,2,1]
 - Compute: `-nj/--nthreads` [8] · `-np/--nprocesses` (needed when not running through SLURM) ·
   `-md/--max-dose` [-1] (e-/Å², for extraction)
@@ -50,7 +51,7 @@ input/aligned_tilt_series.star] · `-sm/--skip-missing`
 ### prepare relion5-pipeline
 Writes a SLURM script for the whole STA pipeline. Same pipeline flags as `pipelines sta`, plus
 `-ndays/--num-days` [14] · `-ng/--num-gpus` [4] · `-gc/--gpu-constraint` · `-cc/--cpu-constraint`
-[4,16] · `-t/--timeout` [48] · `--new-pipeline`
+[4,16] · `-t/--timeout` [48] · `--new-pipeline` BOOL [True]
 
 ### prepare template
 `*-i/--input` (MRC map) · `-ivs/--input-voxel-size` (default: MRC header) · `*-ovs/--output-voxel-size`
@@ -80,19 +81,18 @@ Interactive GUIs for browsing and exporting Class2D jobs (web: `-s/--server` [12
 
 ## pipelines
 
-All three take the submitit flags: `-s/--submitit` (bare flag) · `-cc/--cpu-constraint` [4,16]
+All three take the submitit options: `-s/--submitit` BOOL [False] (write `--submitit True`) · `-cc/--cpu-constraint` [4,16]
 (CPUs,GB-per-CPU) · `-gc/--gpu-constraint` (e.g. `a100` or `"a100|h100"`) · `-ng/--num-gpus` [4] ·
 `-t/--timeout` [48] (hours)
 
 ### pipelines sta
 `*-p/--parameter` [sta_parameters.json] · `-rt/--reference-template` · `-dg/--run-denovo-generation`
 BOOL [False] · `-e3d/--extract3D` BOOL [False] · `-rc3d/--run-class3D` BOOL [False] ·
-`-cs/--class-selection` [auto|manual] · `-mm/--manual-masking` BOOL [False].
-BOOL options need a value (`True` / `False`).
+`-cs/--class-selection` [auto|manual] · `-mm/--manual-masking` BOOL [False]
 
 ### pipelines bin1
 `*-p/--parameter` · `*-tomo/--tomograms` [tomograms.star] · `*-pts/--particles` [particles.star] ·
-`-m/--mask` (created if omitted) · `*-lp/--low-pass` [10] · `-rr/--rerun`
+`-m/--mask` (created if omitted) · `*-lp/--low-pass` [10] · `-rr/--rerun` BOOL [False]
 
 ### pipelines polish
 `*-p/--parameter` · `*-pts/--particles` [particles.star] · `*-m/--mask` [mask.mrc] ·
@@ -103,7 +103,7 @@ BOOL options need a value (`True` / `False`).
 ### routines extract
 `*-p/--particles` · `-t/--tomogram` · `-m/--motion` · `-param/--parameter` (derives box and crop size) ·
 `-bf/--binfactor` [1] · `-bs/--boxsize` · `-cs/--cropsize` · `-j/--nthreads` [8] · `-np/--nprocesses` [1] ·
-`-apex/--apex` (no CTF pre-multiplication, for APEX-corrected data)
+`-apex/--apex` BOOL [False] (no CTF pre-multiplication, for APEX-corrected data)
 
 ### routines reconstruct
 `*-p/--particles` (e.g. `Refine3D/job001/run_data.star`) · `-t/--tomograms` · `-m/--motion` ·
@@ -111,19 +111,25 @@ BOOL options need a value (`True` / `False`).
 `-sym/--symmetry` [C1] · `-j/--nthreads` [8] · `-np/--nprocesses` [1]
 
 ### routines refine3d
-- I/O: `-param/--parameter` (if given, the other options are ignored) · `*-p/--particles` ·
+- I/O: `-param/--parameter` (see precedence below) · `*-p/--particles` ·
   `*-r/--reference` · `*-ma/--mask` · `*-t/--tomogram` · `-mo/--motion` · `--continue-iter` (e.g.
   `Refine3D/job009/run_it008_optimiser.star`)
-- `-d/--diameter` [280] · `-sym/--symmetry` [C1] · `*-lp/--low-pass` [15] · `-rcg/--ref-correct-greyscale`
+- `-d/--diameter` [280] · `-sym/--symmetry` [C1] · `*-lp/--low-pass` [15] ·
+  `-rcg/--ref-correct-greyscale` BOOL [True]
 - `-ang/--sampling-angle` ["7.5 degrees"] · `-lan/--local-sampling-angle` ["1.8 degrees"]. Choices are
   30, 15, 7.5, 3.7, 1.8, 0.9, 0.5, 0.2, 0.1, each written as `"<n> degrees"` in quotes.
-- `-j/--nthreads` [8] · `-np/--nprocesses` [1] · `-g/--use-gpu` · `-npool/--nr-pool` [16]
+- `-j/--nthreads` [8] · `-np/--nprocesses` [1] · `-g/--use-gpu` BOOL [True] · `-npool/--nr-pool` [16]
+- Precedence with `--parameter`: the JSON's refine3D block supplies diameter, symmetry, low-pass, and
+  sampling, so `--diameter`, `--symmetry`, `--low-pass`, and the sampling angles are ignored. The inputs
+  and compute settings always come from the command line, including their defaults: `--particles`,
+  `--tomogram`, `--reference`, `--mask`, `--motion`, `--nthreads`, `--nprocesses`, `--nr-pool`,
+  `--use-gpu`, `--ref-correct-greyscale`. Pass those explicitly.
 
 ### routines class3d
 `*--particles` (no short flag) · `*--parameter` [sta_parameters.json] · `*-r/--reference` · `-m/--mask` ·
 `-t/--tomogram` · `--ini-high` (low-pass for the model) · `-tau/--tau-fudge` [3] · `--nr-classes` [5] ·
-`-ni/--nr-iter` · `-rcg/--ref-correct-greyscale` · `-align/--align-particles` (leave off when
-alignments already exist)
+`-ni/--nr-iter` (15 if unset) · `-rcg/--ref-correct-greyscale` BOOL [True] · `-align/--align-particles`
+BOOL [False] (leave False when alignments already exist)
 
 ### routines mask-create
 `*-m/--map` (e.g. `Reconstruct/job001/half1.mrc`) · `-thr/--threshold` [0.1] · `-ext/--extend` [3] ·
@@ -149,7 +155,7 @@ matching `rlnTomoName`) · `*-n/--name` · `-uid/--user-id` [relion] · `-sid/--
 ## py2rely-slurm (writes a `.sh`, runs nothing)
 
 ### py2rely-slurm slab slabpick → slabpick.sh
-`*-ic/--in-coords` (CoPick config, or a comma list of configs) · `-iv/--in-vols` · `-o/--out-dir` ·
+`*-ic/--in-coords` (CoPick config, or a comma list of configs) · `-iv/--in-vols` · `-o/--out-dir` (default `stack`; a given value gets `/stack` appended) ·
 `-ta/--tomo-alg` · `-uid/--user-id` · `-pn/--particle-name` · `-sid/--session-id` ·
 `*-es/--extract-shape` [500,500,400] (Å, comma-separated) · `-vs/--voxel-spacing` [5] ·
 `-ps/--pixel-size` [1.54]

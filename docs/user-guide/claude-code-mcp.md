@@ -315,7 +315,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
     py2rely pipelines sta \
         --parameter sta_parameters.json \
         --reference-template reference.mrc \
-        --submitit \
+        --submitit True \
         --num-gpus 4
     ```
 
@@ -347,7 +347,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     ```bash
     py2rely routines select \
-        -p Class3D/job025/run_it025_data.star \
+        -p Class3D/job025/run_it015_data.star \
         -c 2
     ```
 
@@ -397,8 +397,8 @@ When you start a conversation, Claude will first ask which workflow you want to 
     | `routines post-process` | Apply FSC-based post-processing to a pair of half-maps |
     | `routines select` | Select particles from chosen classes after Class2D or Class3D |
     | `export star2copick` | Export a RELION particles star file back into CoPick |
-    | `pipelines sta` | Run the full STA pipeline (use `--submitit` for SLURM) |
-    | `pipelines polish` | Run the frame-based polishing pipeline (use `--submitit` for SLURM) |
+    | `pipelines sta` | Run the full STA pipeline (use `--submitit True` for SLURM) |
+    | `pipelines polish` | Run the frame-based polishing pipeline (use `--submitit True` for SLURM) |
 
 ??? note "py2rely-slurm commands (generate .sh scripts)"
 

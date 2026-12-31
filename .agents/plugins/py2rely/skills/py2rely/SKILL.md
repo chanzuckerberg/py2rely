@@ -16,8 +16,9 @@ There are two entry points:
 - `py2rely-slurm` runs nothing. It writes a `.sh` script that the user submits with `sbatch`.
 
 You call these through the shell. If the py2rely MCP server is also connected, its tools
-(`run_py2rely_command`, `get_command_help`, `get_class2d_summary_pdf`, ...) do the same thing as the
-shell commands here. Use either one, and don't run the same step twice.
+(`run_py2rely_command`, `get_command_help`, `get_class2d_summary_pdf`, ...) wrap the same commands,
+so don't run a step twice. The MCP runners kill a command after 600 seconds. Use them only for fast
+steps and for `py2rely-slurm` script generation, and use the shell for anything that runs longer.
 
 ## Before you start
 
@@ -38,7 +39,7 @@ doesn't give permission to run.
 |---|---|---|
 | `prepare *`, `routines select`, `slab summary`, `export *`, `normalize_stack`, `rln_map_particles` | fast, CPU | Run it. |
 | `py2rely-slurm ...` | writes a `.sh` file only | Run it to generate the script. Leave `sbatch` to the user unless they ask you to submit. |
-| `make_minislabs`, `slab class2d`, `routines class3d` / `refine3d` / `reconstruct` / `extract`, `pipelines *` | GPU or hours, blocking | Prefer the SLURM route (`py2rely-slurm`, or `--submitit` for pipelines). Run directly only if the user confirms they are on a node that can take it. |
+| `make_minislabs`, `slab class2d`, `routines class3d` / `refine3d` / `reconstruct` / `extract`, `pipelines *` | GPU or hours, blocking | Prefer the SLURM route (`py2rely-slurm`, or `--submitit True` for pipelines). Run directly only if the user confirms they are on a node that can take it. |
 | `py2rely ui`, `py2rely mask-create <map>`, `slab extract` | starts a server and opens a browser | Suggest only. The user runs these themselves. |
 
 - If the user gives every required parameter, go straight to the command. Don't ask follow-up questions.
@@ -58,9 +59,11 @@ Once they decide, always follow up with the `py2rely routines select` command.
   `py2rely-slurm slab slabpick --extract-shape 500,500,400` (comma-separated).
 - **Class count.** `py2rely slab class2d --nr-classes 50` but `py2rely-slurm slab class2d --num-classes 50`.
   The SLURM form also takes a range, `min,max,interval`, to launch a sweep.
-- **Boolean options in `pipelines sta` take a value:** `--run-class3D True`,
-  `--run-denovo-generation True`, `--extract3D True`, `--manual-masking True`. Note the capital `D`.
-  `--submitit` is the exception. It's a bare flag.
+- **Most on/off options take a value. They are not bare flags.** Write `--submitit True`,
+  `--run-class3D True` (note the capital `D`), `--run-denovo-generation True`, `--extract3D True`,
+  `--manual-masking True`, `--denovo-generation True`, `--apex True`, `--rerun True`. A bare
+  `--submitit` fails with "Option '--submitit' requires an argument." The real bare flags are few:
+  `prepare template --center/--invert/--mirror`, `ui --no-browser/--sync`, and `mcp install --force`.
 - **`--gpu-constraint`** is checked against the cluster's real feature flags with `sinfo`. Ask the user
   for the GPU type (e.g. `a100`, or `"a100|h100"`) and don't guess one.
 - **First SLURM script on a machine.** py2rely stores the `module load ...` lines that go into every
@@ -91,11 +94,13 @@ normalize_stack \
 (writes `slabpick.sh`, which runs both steps):
 ```bash
 py2rely-slurm slab slabpick \
-    --in-coords config.json --out-dir stack \
+    --in-coords config.json \
     --extract-shape 500,500,400 --voxel-spacing 5.0 --tomo-alg denoised \
     --user-id octopi --session-id 1 --particle-name ribosome --pixel-size 1.54
 sbatch slabpick.sh
 ```
+Leave `--out-dir` off here. The script writes to `stack/`, and a given `--out-dir` gets `stack`
+appended to it (`--out-dir run1` writes to `run1/stack/`), which the Class2D script won't find.
 
 ### A2. Class2D
 ```bash
@@ -182,19 +187,23 @@ py2rely prepare relion5-parameters \
 ```
 This writes `sta_parameters.json`, which every pipeline command reads. `ls input/` for the real file
 names first. After merging several sessions, the defaults are `input/full_picks.star` and
-`input/aligned_tilt_series.star`. Add `--denovo-generation` if there is no reference template.
+`input/aligned_tilt_series.star`. If there is no reference template, add `--denovo-generation True` so the file gets the initial-model
+settings. If the pipeline will run 3D classification, also set `--nclasses` to 2 or more (the default
+of 1 makes Class3D stop with an error).
 
 ### B3. Run the STA pipeline (long)
 The pipeline needs either a reference or de novo generation:
 ```bash
 # With a reference template, submitting each RELION job to SLURM through submitit
 py2rely pipelines sta -p sta_parameters.json --reference-template template.mrc \
-    --submitit --num-gpus 4 --gpu-constraint a100
+    --submitit True --num-gpus 4 --gpu-constraint a100
 
-# De novo initial model, with 3D classification after refinement
-py2rely pipelines sta -p sta_parameters.json --run-denovo-generation True --run-class3D True --submitit
+# De novo initial model, with 3D classification after refinement. The parameter file must have been
+# written with --denovo-generation True and --nclasses 2 or more (see B2).
+py2rely pipelines sta -p sta_parameters.json --run-denovo-generation True --run-class3D True \
+    --submitit True
 ```
-Without `--submitit` it runs every job in the current process, which needs GPUs on the current node.
+Without `--submitit True` it runs every job in the current process, which needs GPUs on the current node.
 `py2rely prepare relion5-pipeline` takes the same pipeline options and writes a SLURM script for the
 whole pipeline instead. With `--run-class3D True`, the default
 `--class-selection auto` keeps the best-resolved class. `--class-selection manual` makes the pipeline
@@ -225,7 +234,8 @@ py2rely routines mask-create -m Reconstruct/job005/half1.mrc --threshold 0.1 --e
 py2rely routines post-process -hm Reconstruct/job005/half1.mrc -m MaskCreate/job006/mask.mrc
 ```
 - After Class3D, which class to keep is the user's call. Then:
-  `py2rely routines select -p Class3D/job007/run_it025_data.star -c 2`.
+  `py2rely routines select -p Class3D/job007/run_it015_data.star -c 2`. Class3D runs 15 iterations
+  unless `--nr-iter` says otherwise, so `ls` the job folder for the last `run_it*_data.star`.
 - `mask-create`: lower `--threshold` gives a larger mask. If post-process warns about the
   phase-randomised FSC, the edge is too sharp, so raise `--extend` / `--width`. To tune a mask
   visually, the user can run `py2rely mask-create <map.mrc>` (browser GUI).
@@ -234,8 +244,9 @@ py2rely routines post-process -hm Reconstruct/job005/half1.mrc -m MaskCreate/job
 ### B5. High-resolution refinement and polishing (optional, long)
 ```bash
 py2rely pipelines bin1 -p sta_parameters.json --particles particles.star --tomograms tomograms.star \
-    --low-pass 10 --submitit
-py2rely pipelines polish -p sta_parameters.json --particles particles.star --mask mask.mrc --submitit
+    --low-pass 10 --submitit True
+py2rely pipelines polish -p sta_parameters.json --particles particles.star --mask mask.mrc \
+    --submitit True
 ```
 
 ### B6. Export back to CoPick (fast). This ends the workflow.
