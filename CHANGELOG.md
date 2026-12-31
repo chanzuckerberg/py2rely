@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.8.0](https://github.com/chanzuckerberg/py2rely/compare/py2rely-v0.7.1...py2rely-v0.8.0) (2026-12-31)
+
+
+### ✨ Features
+
+* agent skill and plugin marketplace for Claude Code, Codex, and other agents ([2e1bb19](https://github.com/chanzuckerberg/py2rely/commit/2e1bb19db6c4273f293a78b8e7f0231616329a45))
+* agent skill and plugin marketplace for Claude Code, Codex, and other agents ([6848142](https://github.com/chanzuckerberg/py2rely/commit/6848142ad02ac7c1fabe44e83a7743392d9cbdf9))
+
+
+### 🐞 Bug Fixes
+
+* Add badges for license and PyPI version ([4b0887c](https://github.com/chanzuckerberg/py2rely/commit/4b0887c0394f569c8732d92e435cb121be3e26a8))
+
+
+### 📝 Documentation
+
+* address review of the agent skill ([e94a6e7](https://github.com/chanzuckerberg/py2rely/commit/e94a6e70c80a78ccf615fe1a49113941795f4d02))
+* keep CLAUDE.md as on main and trim the README agent section ([84112ce](https://github.com/chanzuckerberg/py2rely/commit/84112ce676666b875606f05ed6cf2fd36b311921))
+
+
+### ⚙ Continuous Integration
+
+* build docs on Python 3.12 ([4fce027](https://github.com/chanzuckerberg/py2rely/commit/4fce02748aa5d043a0fa55114369468d6977c346))
+
 ## [0.7.1](https://github.com/chanzuckerberg/py2rely/compare/py2rely-v0.7.0...py2rely-v0.7.1) (2026-08-26)
 
 
