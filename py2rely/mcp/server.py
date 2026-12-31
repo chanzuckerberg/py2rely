@@ -132,7 +132,7 @@ Use this when the user wants to run a full 3D reconstruction from copick coordin
   Step 5 (direct): py2rely export star2copick
       Writes the final refined picks back to copick. This always ends the STA workflow.
       Key params: --particles, --configs, --sessions, --name, --user-id, --session-id,
-                  --prefix, --suffix (copick run name = prefix + run + suffix; suffix defaults to _Vol)
+                  --prefix, --suffix (copick run name = prefix + run + suffix; both default to empty)
 
 HOW TO RESPOND
 - ALWAYS suggest the command as a copy-pasteable code block. NEVER call run_py2rely_command or run_slabpick_command unless the user says something like "run it", "go ahead and run it", "execute it", or "do it for me".

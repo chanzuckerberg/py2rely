@@ -148,7 +148,7 @@ Select job in the pipeline)
 ### export star2copick
 `*-p/--particles` · `*-c/--configs` (comma list, one per session) · `*-s/--sessions` (comma list,
 matching `rlnTomoName`) · `*-n/--name` · `-uid/--user-id` [relion] · `-sid/--session-id` [99] ·
-`--prefix` [""] · `--suffix` [_Vol] (CoPick run = prefix + run + suffix) · `-x/--dim-x` [4096] · `-y/--dim-y` [4096] · `-z/--dim-z` [1200]
+`--prefix` [""] · `--suffix` [""] (CoPick run = prefix + run + suffix) · `-x/--dim-x` [4096] · `-y/--dim-y` [4096] · `-z/--dim-z` [1200]
 
 ### export class2star
 `*-p/--parameter` · `*-cj/--class-job` [job001] · `*--export-classes` (comma list) · `*--export-path`

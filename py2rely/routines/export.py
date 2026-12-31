@@ -90,8 +90,8 @@ def run_class2star(
     help='Prefix to prepend to copick run names (copick run = prefix + run + suffix).',
 )
 @click.option(
-    '--suffix', type=str, required=False, default='_Vol',
-    help='Suffix to append to copick run names. Use --suffix="" for no suffix.',
+    '--suffix', type=str, required=False, default='',
+    help='Suffix to append to copick run names (e.g. "_Vol"). Default is no suffix.',
 )
 @click.option(
     "-n","--name", type=str, required=True, default='ribosome',
