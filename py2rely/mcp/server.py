@@ -64,8 +64,11 @@ Use this when the user wants to run a full 3D reconstruction from copick coordin
       Run whichever prepare commands are needed to assemble the full input set.
 
   Step 2 (direct or SLURM via --submitit): py2rely pipelines sta
-      Runs the full iterative STA pipeline.
+      Runs the full iterative STA pipeline. This is long-running and GPU-heavy — before
+      suggesting the direct command, ask the user whether they'd like to use --submitit to
+      submit it to SLURM instead of running it on an interactively-allocated GPU node.
       Key params: --parameter (sta_parameters.json), --reference-template, --submitit,
+                  --num-gpus, --gpu-constraint, --cpu-constraint, --timeout,
                   --run-class3d, --run-denovo-generation
 
   Step 3 (optional, direct): py2rely routines class3d
@@ -112,12 +115,24 @@ Use this when the user wants to run a full 3D reconstruction from copick coordin
       Key params: --half-map (path to half1), --mask
       Optional: --low-pass
 
-  Step 4 (optional, direct or --submitit): py2rely pipelines polish
-      Runs frame-based polishing. Key params: --parameter, --particles, --mask, --submitit
+  Step 3g (optional, direct or SLURM via --submitit): py2rely pipelines bin1
+      Runs (or reruns) the bin1 high-resolution refinement stage standalone — useful when
+      resuming/rerunning it outside the full `pipelines sta` run. GPU-heavy and long-running —
+      ask the user whether they'd like to use --submitit before suggesting the direct command.
+      Key params: --parameter, --particles, --low-pass, --mask (optional; a new one is created
+                  if omitted), --rerun, --submitit, --num-gpus, --gpu-constraint,
+                  --cpu-constraint, --timeout
+
+  Step 4 (optional, direct or SLURM via --submitit): py2rely pipelines polish
+      Runs frame-based polishing. GPU-heavy and long-running — ask the user whether they'd
+      like to use --submitit before suggesting the direct command.
+      Key params: --parameter, --particles, --mask, --submitit,
+                  --num-gpus, --gpu-constraint, --cpu-constraint, --timeout
 
   Step 5 (direct): py2rely export star2copick
       Writes the final refined picks back to copick. This always ends the STA workflow.
-      Key params: --particles, --configs, --sessions, --name, --user-id, --session-id
+      Key params: --particles, --configs, --sessions, --name, --user-id, --session-id,
+                  --prefix, --suffix (copick run name = prefix + run + suffix; suffix defaults to _Vol)
 
 HOW TO RESPOND
 - ALWAYS suggest the command as a copy-pasteable code block. NEVER call run_py2rely_command or run_slabpick_command unless the user says something like "run it", "go ahead and run it", "execute it", or "do it for me".
@@ -125,6 +140,11 @@ HOW TO RESPOND
 - Use get_command_help to look up flags before suggesting a command.
 - If the user provides all required parameters, go straight to the suggestion without asking follow-up questions.
 - For SLURM jobs, show both the script-generation command and the sbatch invocation.
+- Before suggesting `py2rely pipelines sta`, `py2rely pipelines bin1`, or `py2rely pipelines polish`
+  (all GPU-heavy, long-running), ask the user whether they'd like to use --submitit to submit the
+  job to SLURM rather than running it directly on an interactively-allocated GPU node. Don't assume
+  which they want — offer both, and if they pick SLURM, pass --submitit True and include the relevant submitit flags
+  (--num-gpus, --gpu-constraint, --cpu-constraint, --timeout) in the suggested command.
 """,
 )
 
@@ -146,8 +166,9 @@ PY2RELY_COMMANDS = [
     # export group — write results back to copick
     ("export star2copick", "Export a RELION particles star file back into copick projects"),
     # pipelines group — full multi-step STA workflows
-    ("pipelines sta", "Run the full STA pipeline (use --submitit for SLURM)"),
-    ("pipelines polish", "Run the frame-based polishing pipeline (use --submitit for SLURM)"),
+    ("pipelines sta", "Run the full STA pipeline (use --submitit True for SLURM)"),
+    ("pipelines bin1", "Run/rerun the bin1 high-resolution refinement stage standalone (use --submitit True for SLURM)"),
+    ("pipelines polish", "Run the frame-based polishing pipeline (use --submitit True for SLURM)"),
     # routines group — individual RELION job steps
     ("routines extract", "Extract pseudo sub-tomograms from tilt-series data (direct, blocking)"),
     ("routines reconstruct", "Back-project aligned sub-tomograms to produce a 3D map (direct, blocking)"),

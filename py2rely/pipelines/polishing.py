@@ -1,5 +1,6 @@
 from py2rely.utils import common
 import rich_click as click
+from typing import List
 
 class ThePolisher:
     """Class for high-resolution polishing with two entry points."""
@@ -7,7 +8,7 @@ class ThePolisher:
     def __init__(
         self, parameter_path: str, 
         tomograms: str = None, motion: str = None,
-        submitit: bool = False, cpu_constraint: str = '1', 
+        submitit: bool = False, cpu_constraint: List[int] = [16, 8],
         gpu_constraint: str = None, num_gpus: int = 0, timeout: int = 0
     ):
         """Initialize the polishing pipeline with configuration file."""
@@ -16,7 +17,7 @@ class ThePolisher:
 
         # Initialize the Pipeliner Project 
         self.project = PipelinerProject(make_new_project=True)
-        self.utils = relion5_tools.Relion5Pipeline(self.project)
+        self.utils = relion5_tools.Relion5Pipeline(self.project, use_submitit=submitit)
         self.utils.read_json_params_file(parameter_path)
         self.utils.read_json_directories_file('output_directories.json')
         self.utils.binning = 1  # Assume Polishing is Always Done at Bin1
@@ -26,7 +27,6 @@ class ThePolisher:
 
         # Set Compute Constraints if Using Submitit
         if submitit:
-            self.utils.use_submitit = True
             self.utils.set_compute_constraints(
                 cpu_constraint, gpu_constraint, num_gpus, timeout
             )

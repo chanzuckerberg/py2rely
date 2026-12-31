@@ -72,7 +72,7 @@ def run_class2star(
 
     # Create Symlink for tomograms and any other necessary data
 
-@export.command(context_settings=cli_context)
+@export.command(context_settings=cli_context, no_args_is_help=True)
 @click.option(
     "-p","--particles", type=str, required=True, default="particles.star",
     help="Path to RELION particles star file containing particle coordinates and orientations",
@@ -86,8 +86,12 @@ def run_class2star(
     help="Comma-separated list of session identifiers matching those in rlnTomoName field",
 )
 @click.option(
+    '--prefix', type=str, required=False, default='',
+    help='Prefix to prepend to copick run names (copick run = prefix + run + suffix).',
+)
+@click.option(
     '--suffix', type=str, required=False, default='_Vol',
-    help='Suffix to append to run names. Use --suffix="" for no suffix.',
+    help='Suffix to append to copick run names. Use --suffix="" for no suffix.',
 )
 @click.option(
     "-n","--name", type=str, required=True, default='ribosome',
@@ -120,6 +124,7 @@ def star2copick(
     name: str,
     user_id: str, 
     session_id: int,
+    prefix: str,
     suffix: str,
     dim_x: int,
     dim_y: int, 
@@ -131,7 +136,7 @@ def star2copick(
 
     run_star2copick(
         particles, configs, sessions, name, 
-        user_id, session_id, suffix, dim_x, dim_y, dim_z
+        user_id, session_id, prefix, suffix, dim_x, dim_y, dim_z
     )
 
 def run_star2copick(
@@ -141,6 +146,7 @@ def run_star2copick(
     particle_name: str,
     user_id: str,
     session_id: int,
+    prefix: str,
     suffix: str,
     dim_x: int,
     dim_y: int,
@@ -208,7 +214,8 @@ def run_star2copick(
         if status == "missing_run":
             mysession = next((s for s in sorted_sessions if ur.startswith(s + '_') or ur == s), ur)
             myrun = ur[len(mysession) + 1:] if ur != mysession else ur
-            print(f'[Warning]: Run {myrun} not found in Copick root for session {mysession}. Skipping.')
+            copick_run = f"{prefix}{myrun}{suffix}"
+            print(f'[Warning]: Run {copick_run} not found in Copick root for session {mysession}. Skipping.')
 
     def process_one_run(unique_run: str):
         sorted_sessions = sorted(valid_sessions, key=len, reverse=True)
@@ -219,8 +226,10 @@ def run_star2copick(
         if mysession is None:
             return ("skipped_session", unique_run)
 
-        # Strip the session prefix (+ underscore) to get the run name
+        # Strip the session prefix (+ underscore) to get the run name,
+        # then build the copick run name as prefix + run + suffix
         myrun = unique_run[len(mysession) + 1:] if unique_run != mysession else unique_run
+        copick_run = f"{prefix}{myrun}{suffix}"
 
         rlnPoints = grouped[unique_run]
 
@@ -249,7 +258,7 @@ def run_star2copick(
         # ---- Write to CoPick (guarded) ----
         root = copick_roots[mysession]
         with session_locks[mysession]:
-            run = root.get_run(myrun)
+            run = root.get_run(copick_run)
             if run is None:
                 return "missing_run"
 

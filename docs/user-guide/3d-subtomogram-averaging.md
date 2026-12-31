@@ -58,6 +58,15 @@ py2rely prepare relion5-parameters \
 
         This will be necessary information when generating a template for the STA pipeline.
 
+    ??? tip "Starting from motion-corrected tilt series"
+
+        If you already have per-tilt motion trajectories (a `motion.star` written by a previous
+        RELION Polish job, or converted from Warp/M), pass them with `--motion`. The path is written
+        as `in_trajectories` into every job section of the JSON, so extraction, reconstruction,
+        refinement, classification, CTF refinement and polishing all apply the same trajectories.
+        The motion file must correspond to the tomograms listed in `--tilt-series`. Nothing extra is
+        needed on the `py2rely pipelines sta` call.
+
     ??? note "📋 `py2rely prepare relion5-parameters`"
 
         | Parameter | Short | Description | Default |
@@ -65,6 +74,7 @@ py2rely prepare relion5-parameters \
         | `--output` | `-o` | Output path for parameter JSON file | `sta_parameters.json` |
         | `--tilt-series` | `-ts` | Path to tilt series STAR file | `input/tiltSeries/aligned_tilt_series.star` |
         | `--particles` | `-p` | Path to particles STAR file | `input/full_picks.star` |
+        | `--motion` | `-mo` | Optional per-tilt motion trajectories STAR file (e.g. `motion.star` from a Polish job), paired with `--tilt-series` | `None` |
         | `--tilt-series-pixel-size` | `-ps` | Tilt series pixel size (Å) | `1.54` |
         | `--symmetry` | `-s` | Particle symmetry (C1, C2, D2, etc.) | `C1` |
         | `--low-pass` | `-lp` | Low-pass filter for reference template (Å) | `50` |
@@ -73,19 +83,16 @@ py2rely prepare relion5-parameters \
         | `--box-scaling` | `-bs` | Box size padding factor | `2.0` |
         | `--binning-list` | `-bl` | Binning factors (comma-separated) | `4,2,1` |
         | `--nthreads` | `-nj` | Number of threads for the pipeline | `8` |
-        | `--nprocesses` | `-np` | Number of processes (required if not using SLURM) | `None` |
+        | `--nprocesses` | `-np` | MPI ranks per CPU job (GPU jobs use one rank per GPU plus one) | `3` |
 
         !!! warning "Compute behavior"
 
-            - If `--nprocesses` is **not specified**, `py2rely` will automatically
-            use the maximum number of available processes.
+            - `--nprocesses` is written to the JSON as `nr_mpi` and used as given for CPU jobs.
+            It is only reduced if `nr_mpi` x `--nthreads` would exceed 5x the CPUs set by
+            `--cpu-constraint`.
 
-            - If running through a scheduler (e.g., **SLURM**), this flag can
-            safely be omitted.
-
-            - If running on a personal workstation or server, we recommend
-            setting `--nprocesses` to a modest value such as **3–5**
-            to avoid oversubscribing CPU resources.
+            - Auto-refinement needs an odd number of ranks (at least 3), so its rank
+            count is adjusted when necessary.
 
 !!! tip "Symmetry"
 
@@ -121,7 +128,7 @@ The overall STA pipeline is composed of a series of steps that are ran sequentia
         | `--submitit` | `-s` | Submit jobs to SLURM via Submitit | `False` |
         | `--num-gpus` | `-ng` | GPUs per job (even number) when using Submitit | `4` |
         | `--gpu-constraint` | `-gc` | GPU type(s); multiple allowed (e.g. a100, h100) | none |
-        | `--cpu-constraint` | `-cc` | `"ncpus,mem_gb"` per job | `4,16` |
+        | `--cpu-constraint` | `-cc` | `"ncpus,mem_gb_per_cpu"` per job | `16,8` |
         | `--timeout` | `-t` | Job time limit (hours) when using Submitit | `48` |
 
 #### Initial Model Options
@@ -301,9 +308,9 @@ py2rely export star2copick \
     --particles Refine3D/job024/run_data.star \
     --configs config.json \
     --sessions 24mar08a \
-    --particle-name virus-like-particle \
-    --export-user-id relion \
-    --export-session-id 1
+    --name virus-like-particle \
+    --user-id relion \
+    --session-id 1
 
 ```
 

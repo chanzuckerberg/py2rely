@@ -1,6 +1,7 @@
 from py2rely.utils import common
 from py2rely import cli_context
 import rich_click as click
+from typing import List
 
 class HighResolutionRefinement:
     """Class for high-resolution refinement with two entry points."""
@@ -8,7 +9,7 @@ class HighResolutionRefinement:
     def __init__(
             self, parameter_file: str, 
             tomograms: str = None, rerun: bool = False,
-            submitit: bool = False, cpu_constraint: str = '1', 
+            submitit: bool = False, cpu_constraint: List[int] = [16, 8],
             gpu_constraint: str = None, num_gpus: int = 0, timeout: int = 0
         ):
         """Initialize the refinement pipeline with configuration file."""
@@ -17,13 +18,12 @@ class HighResolutionRefinement:
         from py2rely.utils import relion5_tools
 
         self.project = PipelinerProject(make_new_project=True)
-        self.utils = relion5_tools.Relion5Pipeline(self.project)
+        self.utils = relion5_tools.Relion5Pipeline(self.project, use_submitit=submitit)
         self.utils.read_json_params_file(parameter_file)
         self.utils.read_json_directories_file('output_directories.json')
 
         # Set Compute Constraints if Using Submitit
         if submitit:
-            self.utils.use_submitit = True
             self.utils.set_compute_constraints(cpu_constraint, gpu_constraint, num_gpus, timeout)
 
         # Initialize the processes
@@ -175,9 +175,12 @@ def high_resolution_cli(
     Run the high-resolution refinement through cli.
     """
 
+    # Parse CPU Constraint (e.g. "4,72" -> [4, 72])
+    cpu_constraint = list(map(int, cpu_constraint.split(',')))
+
     # Create Instance of HighResolutionRefinement Class and Run the Pipeline
     bin1 = HighResolutionRefinement(
-        parameter, tomograms, rerun, submitit, 
+        parameter, tomograms, rerun, submitit,
         cpu_constraint, gpu_constraint, num_gpus, timeout
     )
     

@@ -18,6 +18,10 @@ def cli(ctx):
               help="Path to Starfile with Tilt Series Alignments")
 @click.option("-p","--particles",type=str,required=False,default="input/full_picks.star",
               help="Path to Starfile with Particle Coordinates")
+@click.option("-mo","--motion",type=str,required=False,default=None,
+              help="Path to Starfile with Per-Tilt Motion Trajectories (e.g. motion.star from a "
+                   "Polish job). Paired with --tilt-series and applied to every RELION job in the "
+                   "pipeline. Optional.")
 @click.option("-ps","--tilt-series-pixel-size",type=float,required=False,default=1.54,
               help="Pixel Size for the Tilt Series (in Angstroms)")
 @click.option("-s","--symmetry",type=str,required=False,default="C1",
@@ -41,12 +45,16 @@ def cli(ctx):
               help="List of Binning Factors to Process the Refinement Steps (provided as a comma-separated list)")
 @click.option('--nthreads', '-nj', type=int, required=False, default=8,
               help="Number of Threads for the Pipeline.")
-@click.option("--nprocesses", "-np", type=int, required=False, default=None,
-              help="Number of Processes for the Pipeline. This is required if the job is not submitted through SLURM cluster.")
+@click.option("--nprocesses", "-np", type=int, required=False, default=3,
+              help="Number of MPI processes per CPU job. Used as written unless it would "
+                   "oversubscribe the --cpu-constraint reservation, in which case it is "
+                   "capped down; it is never increased. GPU jobs ignore this and use "
+                   "--num-gpus + 1 ranks.")
 def relion5_parameters(
     output: str,
     tilt_series: str,
     particles: str,
+    motion: str,
     tilt_series_pixel_size: float,
     symmetry: str,
     low_pass: float,
@@ -68,7 +76,8 @@ def relion5_parameters(
         output, tilt_series, particles,
         tilt_series_pixel_size, symmetry, low_pass, max_dose,
         protein_diameter, denovo_generation, box_scaling,
-        binning_list, nclasses, ninit_models, nthreads, nprocesses
+        binning_list, nclasses, ninit_models, nthreads, nprocesses,
+        motion=motion,
     )
 
 def create_relion5_parameters(
@@ -87,6 +96,7 @@ def create_relion5_parameters(
     ninit_models: int,
     nthreads: int,
     nprocesses: int,
+    motion: str = None,
     ):
     import py2rely.prepare.parameters as parameters
     from py2rely.utils import sta_tools
@@ -103,12 +113,16 @@ def create_relion5_parameters(
     if not os.path.exists(tilt_series):
         raise FileNotFoundError(f"Input tiltseries file not found: {tilt_series}")
 
+    if motion and not os.path.exists(motion):
+        raise FileNotFoundError(f"Input motion trajectories file not found: {motion}")
+
     # --- parameter summary table ---
     table = Table(title="[bold blue]Configuration Summary", header_style="bold magenta")
     table.add_column("Parameter", style="cyan", no_wrap=True)
     table.add_column("Value", style="white")
     table.add_row("Tilt Series File", tilt_series)
     table.add_row("Particles File", particles)
+    table.add_row("Motion File", motion or "None")
     table.add_row("Pixel Size (Å)", str(tilt_series_pixel_size))
     table.add_row("Symmetry", symmetry)
     table.add_row("Low-Pass Filter (Å)", str(low_pass))
@@ -122,9 +136,9 @@ def create_relion5_parameters(
     table.add_row("Nprocesses", str(nprocesses))
     console.print(table)
 
-    # pipeliner substitutes nr_mpi into XXXmpinodesXXX. apply_parallelism overwrites this
-    # at run time; the fallback only applies to jobs run outside that path.
-    my_mpi_command = f"mpirun -n {nprocesses}" if nprocesses else "mpirun -n XXXmpinodesXXX"
+    # pipeliner substitutes nr_mpi into XXXmpinodesXXX, and nr_mpi is written into every
+    # job below, so the rank count always comes from the config rather than being baked in here.
+    my_mpi_command = "mpirun -n XXXmpinodesXXX"
     default_config = parameters.ProcessingConfigRelion5(
         resolutions=parameters.ResolutionParameters(
             angpix=tilt_series_pixel_size,
@@ -132,7 +146,8 @@ def create_relion5_parameters(
             binning_list=str(binning_list)
         ),
         initial_model=parameters.InitialModel(
-            in_tomograms=tilt_series,            
+            in_tomograms=tilt_series,
+            in_trajectories=motion,
             use_direct_entries="yes",
             nr_iter=70,
             nr_classes=ninit_models,
@@ -147,16 +162,19 @@ def create_relion5_parameters(
         ) if denovo_generation else None,
         reconstruct=parameters.Reconstruct(
             in_tomograms=tilt_series,
+            in_trajectories=motion,
             in_particles= particles,
             do_use_direct_entries="yes",
             do_from2d="yes",
             crop_size=-1,
             point_group=symmetry,
             nr_threads=nthreads,
+            nr_mpi=nprocesses,
             mpi_command=my_mpi_command
         ),
         pseudo_subtomo=parameters.PseudoSubtomo(
             in_tomograms=tilt_series,
+            in_trajectories=motion,
             in_particles=particles,
             do_use_direct_entries="yes",
             crop_size=-1,
@@ -164,10 +182,11 @@ def create_relion5_parameters(
             do_float16="yes",
             do_output_2dstacks="yes",
             nr_threads=nthreads,
-            nr_mpi=3,
+            nr_mpi=nprocesses,
         ),
         refine3D=parameters.Refine3D(
-            in_tomograms=tilt_series,   
+            in_tomograms=tilt_series,
+            in_trajectories=motion,
             use_direct_entries="yes",
             ref_correct_greyscale="yes",
             ini_high=low_pass,
@@ -187,12 +206,14 @@ def create_relion5_parameters(
             use_gpu= "yes",
             gpu_ids= "",
             nr_threads=nthreads,
+            nr_mpi=nprocesses,
             mpi_command=my_mpi_command,
             do_combine_thru_disc="yes",
             other_args="" # --maxsig 3000
         ),
         class3D=parameters.Class3D(
-            in_tomograms=tilt_series,   
+            in_tomograms=tilt_series,
+            in_trajectories=motion,
             use_direct_entries="yes",
             ref_correct_greyscale="yes",
             ini_high=int(low_pass/2),
@@ -216,6 +237,7 @@ def create_relion5_parameters(
             use_gpu= "no",
             gpu_ids= "",
             nr_threads=nthreads,
+            nr_mpi=nprocesses,
             mpi_command=my_mpi_command,
             do_combine_thru_disc="yes",
             sigma_tilt= 0,
@@ -232,6 +254,7 @@ def create_relion5_parameters(
         ),
         ctf_refine=parameters.CtfRefine(
             in_tomograms=tilt_series,
+            in_trajectories=motion,
             use_direct_entries="yes",
             do_defocus="yes",
             focus_range=3000,
@@ -239,23 +262,32 @@ def create_relion5_parameters(
             lambda_param=0.1,
             do_scale="yes",
             do_frame_scale="yes",
-            nr_threads=nthreads
+            nr_threads=nthreads,
+            nr_mpi=nprocesses,
         ) if 1 in binning_list else None,
         bayesian_polish=parameters.BayesianPolish(
             in_tomograms=tilt_series,
+            in_trajectories=motion,
             use_direct_entries="yes",
             max_error=5,
             do_motion="yes",
             sigma_vel=0.2,
             sigma_div=5000,
-            nr_threads=nthreads
+            nr_threads=nthreads,
+            nr_mpi=nprocesses,
         ) if 1 in binning_list else None
     )
 
-    # Save the parameters to a JSON file
+    # Save the parameters to a JSON file. Unset optional inputs (e.g. in_trajectories when no
+    # --motion is given) are dropped from each section so parse_params never writes a Python
+    # None into a joboption; whole sections that are None (e.g. initial_model) are kept so
+    # parse_params can still raise a clear error when a missing step is requested.
+    config = {
+        step: ({k: v for k, v in opts.items() if v is not None} if isinstance(opts, dict) else opts)
+        for step, opts in default_config.model_dump(by_alias=True).items()
+    }
     with open(output, "w") as f:
-        json.dump(default_config.model_dump(by_alias=True), f, indent=4)
-        # json.dump(default_config.dict(), f, indent=4)
+        json.dump(config, f, indent=4)
     console.print(f"[green]Parameters JSON saved to[/green] [b]{output}[/b]")    
 
     # Print the Box Sizes after the parameters are saved

@@ -94,14 +94,12 @@ class PipelineHelper:
         self.num_gpus = 4
         self.ntasks = self.num_gpus + 1
         self.gpu_constraint = None
-        self.ncpus, self.mem_per_cpu = 4, 16
+        self.ncpus, self.mem_per_cpu = 16, 8
+        # Ranks may oversubscribe the reservation by at most this factor. Slurm pins the
+        # job to its allocated cores (ConstrainCores=yes), so nr_mpi x nr_threads beyond
+        # this is pure timeslicing; the slack covers refine3D's near-idle leader rank.
+        self.max_oversubscribe = 5
         self.cpu_nodes = 1
-        # Use the CPUs available to this process for local jobs.
-        self.cpu_budget = (
-            len(os.sched_getaffinity(0))
-            if hasattr(os, 'sched_getaffinity')
-            else (os.cpu_count() or 1)
-        )
         self.submitit_ignore_jobs = (
             select_job.RelionSelectOnValue, 
             maskcreate_job.RelionMaskCreate,
@@ -112,7 +110,7 @@ class PipelineHelper:
         """
         Set the compute constraints for the pipeline.
         Args:
-            cpu_constraint: The number of CPUs and memory per CPU (e.g., [4,16] for 4 CPUs and 16GB per CPU).
+            cpu_constraint: The number of CPUs and memory per CPU (e.g., [16,8] for 16 CPUs and 8GB per CPU).
             gpu_constraint: The GPU constraint for the job. (e.g., "a100").
             ngpus: The number of GPUs to be used.
             timeout: The timeout for the job in hours.
@@ -128,7 +126,6 @@ class PipelineHelper:
         self.gpu_constraint = gpu_constraint
         # CPU Constraints
         self.ncpus, self.mem_per_cpu = cpu_constraint
-        self.cpu_budget = self.ncpus
 
         # Validate GPU Constraint
         self.gpu_constraint = check_gpus(self.gpu_constraint)
@@ -148,7 +145,10 @@ class PipelineHelper:
             print(f'\nSubmiting GPU Jobs on {self.gpu_constraint} Queues...')
             print(f'  GPU nodes: {self.gpu_nodes} (≥{ngpus} GPUs)')
 
-        print(f'  CPU nodes: {self.cpu_nodes} ({self.cpu_budget} CPUs, ranks sized per job)\n')
+        print(
+            f'  CPU nodes: {self.cpu_nodes} ({self.ncpus} CPUs @ {self.mem_per_cpu}G, '
+            f'up to {self.max_oversubscribe}x oversubscribed)\n'
+        )
 
     def print_pipeline_parameters(self, process: str, header: str = None, **kwargs):
         """
@@ -385,28 +385,48 @@ class PipelineHelper:
         jo = job.joboptions.get("use_gpu")
         return jo.get_boolean() if jo is not None else False
 
-    def job_threads(self, job) -> int:
-        """Return the number of threads used by each rank."""
-        if 'nr_threads' not in job.joboptions:
-            return self.ncpus
-        return max(8, int(job.joboptions['nr_threads'].value))
+    def job_config_shape(self, job) -> Tuple[int, int]:
+        """Return the (ranks, threads) this job asks for in sta_parameters.json."""
+        ranks = max(1, int(job.joboptions['nr_mpi'].value)) if 'nr_mpi' in job.joboptions else 1
+        threads = max(1, int(job.joboptions['nr_threads'].value)) if 'nr_threads' in job.joboptions else 1
+        return ranks, threads
 
-    def cpu_ranks_for(self, job) -> int:
-        """Return the number of MPI ranks that fit within the CPU budget."""
-        return max(5, self.cpu_budget // self.job_threads(job))
+    def max_ranks_for(self, threads: int) -> int:
+        """Ranks that fit in the reservation at the allowed oversubscription factor."""
+        return max(1, (self.max_oversubscribe * self.ncpus) // threads)
+
+    def cpu_shape(self, job) -> Tuple[int, int]:
+        """
+        Cap a CPU job's configured (ranks, threads) against the --cpu-constraint ceiling.
+
+        sta_parameters.json is the request: nr_mpi and nr_threads are honoured as written
+        unless the resulting thread count oversubscribes the reservation by more than
+        max_oversubscribe. Threads are never reduced -- nr_threads is per rank and these
+        jobs want at least 8 -- so only the rank count gives way.
+        """
+        ranks, threads = self.job_config_shape(job)
+        return min(ranks, self.max_ranks_for(threads)), threads
 
     def apply_parallelism(self, job, jobName: str):
         """
-        Size a job's MPI ranks to this pipeline's compute constraints.
+        Size a job's MPI ranks and threads to this pipeline's compute constraints.
 
-        Jobs without an nr_mpi option are left unchanged.
+        Jobs without an nr_mpi option are left unchanged. Both values are written back to
+        the joboptions so that submit_job's CPU reservation and RELION's own command line
+        agree on the shape.
         """
 
         if 'nr_mpi' not in job.joboptions:
             return
 
-        # GPU jobs use one leader plus one rank per GPU.
-        mpi_ranks = self.ntasks if self.job_uses_gpu(job) else self.cpu_ranks_for(job)
+        cfg_ranks, cfg_threads = self.job_config_shape(job)
+        use_gpu = self.job_uses_gpu(job)
+
+        # GPU jobs use one leader plus one rank per GPU and keep their configured threads.
+        if use_gpu:
+            mpi_ranks, threads = self.ntasks, cfg_threads
+        else:
+            mpi_ranks, threads = self.cpu_shape(job)
 
         # Auto-refine requires at least three ranks and an odd rank count.
         if jobName.endswith('refine3D'):
@@ -415,11 +435,31 @@ class PipelineHelper:
             mpi_ranks = max(3, mpi_ranks)
 
         job.joboptions['nr_mpi'].value = mpi_ranks
+        if 'nr_threads' in job.joboptions:
+            job.joboptions['nr_threads'].value = threads
         if 'mpi_command' in job.joboptions:
             job.joboptions['mpi_command'].value = 'mpirun --oversubscribe -n XXXmpinodesXXX'
 
-        threads = job.joboptions['nr_threads'].value if 'nr_threads' in job.joboptions else 1
-        print(f'[{jobName}] Parallelism: nr_mpi={mpi_ranks} x nr_threads={threads}')
+        print(
+            f'[{jobName}] Parallelism: nr_mpi={mpi_ranks} x nr_threads={threads} '
+            f'= {mpi_ranks * threads} threads on {self.ncpus} reserved CPUs'
+        )
+        if not use_gpu:
+            cap = self.max_ranks_for(cfg_threads)
+            if cfg_ranks > cap:
+                print(
+                    f'[{jobName}] Capped: sta_parameters.json asked for nr_mpi={cfg_ranks} x '
+                    f'nr_threads={cfg_threads} = {cfg_ranks * cfg_threads} threads, but -cc '
+                    f'reserved {self.ncpus} CPUs, allowing at most {cap} ranks at '
+                    f'{self.max_oversubscribe}x oversubscription. Use '
+                    f'-cc {cfg_ranks * cfg_threads},{self.mem_per_cpu} to run this job at 1x.'
+                )
+            elif mpi_ranks * threads > self.ncpus:
+                print(
+                    f'[{jobName}] Oversubscribed {mpi_ranks * threads / self.ncpus:.1f}x '
+                    f'({mpi_ranks * threads} threads on {self.ncpus} CPUs). Use '
+                    f'-cc {mpi_ranks * threads},{self.mem_per_cpu} to run this job at 1x.'
+                )
 
     def submit_job(self, job, jobTag: str):
         """
@@ -438,15 +478,10 @@ class PipelineHelper:
         # MPI sizing already applied in run_job
         use_gpu = self.job_uses_gpu(job)
 
-        # Match the CPU reservation to nr_mpi × nr_threads.
-        if use_gpu:
-            tasks_per_node, cpus_per_task = 1, self.ncpus
-        else:
-            if 'nr_mpi' in job.joboptions:
-                nr_mpi = max(1, int(job.joboptions['nr_mpi'].value))
-                tasks_per_node, cpus_per_task = nr_mpi, self.job_threads(job)
-            else:
-                tasks_per_node, cpus_per_task = 1, self.ncpus
+        # The reservation is exactly what -cc asked for: ncpus CPUs at mem_per_cpu each.
+        # nr_mpi / nr_threads say how RELION fills that reservation (the job runs under
+        # `mpirun --oversubscribe`), so they do not size the Slurm request.
+        tasks_per_node, cpus_per_task = 1, self.ncpus
 
         # Update Executor Parameters.
         executor_parameters = dict(
@@ -465,16 +500,9 @@ class PipelineHelper:
 
         # Add GPU Queue and Constraints if Needed
         if use_gpu:
-            nodes = self.gpu_nodes[0]
-            if nodes > 1:
-                raise ValueError(
-                    f'{self.num_gpus} GPUs require {nodes} nodes, but multi-node GPU jobs '
-                    'are not supported by the current launcher.'
-                )
-            # Pack all requested GPUs onto one node.
             additional_params = {
-                'nodes': nodes,
-                'gpus_per_node': self.num_gpus,
+                'nodes': f'{self.gpu_nodes[0]}-{self.gpu_nodes[1]}',
+                'gpus': self.num_gpus,
             }
         else:
             additional_params = {'nodes': self.cpu_nodes}
