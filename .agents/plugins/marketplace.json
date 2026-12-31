@@ -1,0 +1,20 @@
+{
+  "name": "py2rely",
+  "interface": {
+    "displayName": "py2rely"
+  },
+  "plugins": [
+    {
+      "name": "py2rely",
+      "source": {
+        "source": "local",
+        "path": "./.agents/plugins/py2rely"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Research"
+    }
+  ]
+}

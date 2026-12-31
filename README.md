@@ -16,6 +16,7 @@ py2rely simplifies and accelerates the execution of RELION-based sub-tomogram av
 * 🧭 Tilt series-aware: Direct input of alignment and metadata from AreTomo processing pipelines.
 * 🚀 SLURM-native execution: Jobs are launched, monitored, and managed directly on HPC SLURM environments.
 * 🧠 Validation-ready: Quickly test new particle picking algorithms and assess their reconstruction outcomes with minimal setup.
+* 🤖 Agentic support: Drive the full workflow from Claude Code, Codex, and other AI coding agents with the bundled skill and MCP server.
 
 ## 🚀 Getting Started
 
@@ -25,6 +26,17 @@ py2rely is availableon PyPI and can be installed using pip:
 ```bash
 pip install py2rely
 ```
+
+### AI coding agents
+
+You can also let an AI coding agent build and run these commands for you. py2rely ships a skill and MCP server for Claude Code, Codex, and other agents. In Claude Code:
+
+```
+/plugin marketplace add chanzuckerberg/py2rely
+/plugin install py2rely@py2rely
+```
+
+See the [agent guide](https://chanzuckerberg.github.io/py2rely/user-guide/claude-code-mcp/) for Codex and MCP-only setup.
 
 ## 📚 Documentation 
 
