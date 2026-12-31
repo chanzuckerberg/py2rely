@@ -34,6 +34,7 @@ class FakeExecutor:
 def make_helper():
     """Mirror the submitit defaults set in PipelineHelper.__init__ / set_compute_constraints."""
     helper = sta_tools.PipelineHelper.__new__(sta_tools.PipelineHelper)
+    helper.use_submitit = True
     helper.cpu_nodes = 1
     helper.ncpus = 16
     helper.mem_per_cpu = 12
@@ -144,6 +145,53 @@ def test_auto_refine_uses_an_odd_rank_count_of_at_least_three(tmp_path, configur
     helper.apply_parallelism(job, "refine3D")
 
     assert job.joboptions["nr_mpi"].value == expected
+
+
+def test_auto_refine_rejects_a_reservation_too_small_for_three_ranks(tmp_path):
+    helper = make_helper()
+    job = make_job(tmp_path, threads=40, ranks=10)
+
+    # 3 ranks x 40 threads = 120 threads, over the 5x16 = 80 ceiling; 24 CPUs is enough.
+    with pytest.raises(ValueError, match="-cc 24,12"):
+        helper.apply_parallelism(job, "refine3D")
+    assert job.joboptions["nr_mpi"].value == 10
+
+    helper.ncpus = 24
+    helper.apply_parallelism(job, "refine3D")
+    assert job.joboptions["nr_mpi"].value == 3
+
+
+def test_auto_refine_only_warns_for_direct_runs(tmp_path, capsys):
+    helper = make_helper()
+    helper.use_submitit = False
+    job = make_job(tmp_path, threads=40, ranks=10)
+
+    helper.apply_parallelism(job, "refine3D")
+
+    assert job.joboptions["nr_mpi"].value == 3
+    output = capsys.readouterr().out
+    assert "Auto-refine needs at least 3 ranks" in output
+    assert "-cc" not in output
+
+
+def test_gpu_auto_refine_is_not_limited_by_the_cpu_reservation(tmp_path):
+    helper = make_helper()
+    job = make_job(tmp_path, use_gpu=True, threads=40)
+    helper.apply_parallelism(job, "refine3D")
+    assert job.joboptions["nr_mpi"].value == 5
+
+
+def test_direct_runs_use_available_cpus_and_submitit_uses_the_default(tmp_path, monkeypatch):
+    monkeypatch.setattr(sta_tools.os, "sched_getaffinity", lambda pid: set(range(256)), raising=False)
+
+    direct = sta_tools.PipelineHelper(None, requireRelion=False)
+    assert direct.ncpus == 256
+    job = make_job(tmp_path, threads=8, ranks=32)
+    direct.apply_parallelism(job, "class3D")
+    assert job.joboptions["nr_mpi"].value == 32
+
+    queued = sta_tools.PipelineHelper(None, requireRelion=False, use_submitit=True)
+    assert queued.ncpus == 16
 
 
 def test_jobs_without_mpi_option_are_left_alone(tmp_path):

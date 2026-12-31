@@ -95,6 +95,13 @@ class PipelineHelper:
         self.ntasks = self.num_gpus + 1
         self.gpu_constraint = None
         self.ncpus, self.mem_per_cpu = 16, 8
+        if not use_submitit:
+            # Direct runs have no -cc reservation: use the CPUs available to this process.
+            self.ncpus = (
+                len(os.sched_getaffinity(0))
+                if hasattr(os, 'sched_getaffinity')
+                else (os.cpu_count() or 1)
+            )
         # Ranks may oversubscribe the reservation by at most this factor. Slurm pins the
         # job to its allocated cores (ConstrainCores=yes), so nr_mpi x nr_threads beyond
         # this is pure timeslicing; the slack covers refine3D's near-idle leader rank.
@@ -397,7 +404,8 @@ class PipelineHelper:
 
     def cpu_shape(self, job) -> Tuple[int, int]:
         """
-        Cap a CPU job's configured (ranks, threads) against the --cpu-constraint ceiling.
+        Cap a CPU job's configured (ranks, threads) against the CPU budget: the
+        --cpu-constraint reservation under submitit, or the available CPUs for direct runs.
 
         sta_parameters.json is the request: nr_mpi and nr_threads are honoured as written
         unless the resulting thread count oversubscribes the reservation by more than
@@ -434,31 +442,49 @@ class PipelineHelper:
                 mpi_ranks -= 1
             mpi_ranks = max(3, mpi_ranks)
 
+            # The three-rank minimum can push a CPU job back over the cap.
+            total, limit = mpi_ranks * threads, self.max_oversubscribe * self.ncpus
+            if not use_gpu and total > limit:
+                message = (
+                    f'[{jobName}] Auto-refine needs at least {mpi_ranks} ranks x nr_threads={threads} '
+                    f'= {total} threads, more than {self.max_oversubscribe}x the {self.ncpus} CPUs '
+                )
+                if self.use_submitit:
+                    min_cpus = -(-total // self.max_oversubscribe)
+                    raise ValueError(
+                        message + f'reserved by -cc. Reserve at least {min_cpus} CPUs '
+                        f'(-cc {min_cpus},{self.mem_per_cpu}) or lower nr_threads in '
+                        'sta_parameters.json.'
+                    )
+                print(message + 'available. Lower nr_threads in sta_parameters.json to avoid this.')
+
         job.joboptions['nr_mpi'].value = mpi_ranks
         if 'nr_threads' in job.joboptions:
             job.joboptions['nr_threads'].value = threads
         if 'mpi_command' in job.joboptions:
             job.joboptions['mpi_command'].value = 'mpirun --oversubscribe -n XXXmpinodesXXX'
 
+        source = 'reserved' if self.use_submitit else 'available'
         print(
             f'[{jobName}] Parallelism: nr_mpi={mpi_ranks} x nr_threads={threads} '
-            f'= {mpi_ranks * threads} threads on {self.ncpus} reserved CPUs'
+            f'= {mpi_ranks * threads} threads on {self.ncpus} {source} CPUs'
         )
         if not use_gpu:
             cap = self.max_ranks_for(cfg_threads)
+            # -cc only exists for submitit runs, so only suggest it there.
+            def hint(cpus):
+                return f' Use -cc {cpus},{self.mem_per_cpu} to run this job at 1x.' if self.use_submitit else ''
             if cfg_ranks > cap:
                 print(
                     f'[{jobName}] Capped: sta_parameters.json asked for nr_mpi={cfg_ranks} x '
-                    f'nr_threads={cfg_threads} = {cfg_ranks * cfg_threads} threads, but -cc '
-                    f'reserved {self.ncpus} CPUs, allowing at most {cap} ranks at '
-                    f'{self.max_oversubscribe}x oversubscription. Use '
-                    f'-cc {cfg_ranks * cfg_threads},{self.mem_per_cpu} to run this job at 1x.'
+                    f'nr_threads={cfg_threads} = {cfg_ranks * cfg_threads} threads, but '
+                    f'{self.ncpus} CPUs are {source}, allowing at most {cap} ranks at '
+                    f'{self.max_oversubscribe}x oversubscription.' + hint(cfg_ranks * cfg_threads)
                 )
             elif mpi_ranks * threads > self.ncpus:
                 print(
                     f'[{jobName}] Oversubscribed {mpi_ranks * threads / self.ncpus:.1f}x '
-                    f'({mpi_ranks * threads} threads on {self.ncpus} CPUs). Use '
-                    f'-cc {mpi_ranks * threads},{self.mem_per_cpu} to run this job at 1x.'
+                    f'({mpi_ranks * threads} threads on {self.ncpus} CPUs).' + hint(mpi_ranks * threads)
                 )
 
     def submit_job(self, job, jobTag: str):

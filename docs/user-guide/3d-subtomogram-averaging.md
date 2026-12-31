@@ -89,10 +89,11 @@ py2rely prepare relion5-parameters \
 
             - `--nprocesses` is written to the JSON as `nr_mpi` and used as given for CPU jobs.
             It is only reduced if `nr_mpi` x `--nthreads` would exceed 5x the CPUs set by
-            `--cpu-constraint`.
+            `--cpu-constraint` (with `--submitit True`) or available to the process (direct runs).
 
             - Auto-refinement needs an odd number of ranks (at least 3), so its rank
-            count is adjusted when necessary.
+            count is adjusted when necessary. With `--submitit True`, a CPU refinement stops with an
+            error if `--cpu-constraint` is too small for three ranks.
 
 !!! tip "Symmetry"
 
