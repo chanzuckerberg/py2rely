@@ -206,7 +206,7 @@ Get up and running with py2rely in minutes! This guide shows the minimal command
         --parameter sta_parameters.json \
         --reference-template initial_model.mrc \
         --submitit True --num-gpus 4 --gpu-constraint "a100|h100" \
-        --cpu-constraint "8,32 --timeout 72
+        --cpu-constraint "16,8" --timeout 72
     ```
     
     See [Running on HPC with Submitit](../user-guide/running-on-hpc-with-submitit.md) for details.
@@ -320,9 +320,9 @@ After a 2D and 3D workflow is complete, we can export the particles back to Copi
         --particles Refine3D/job001/run_data.star \
         --configs "config1.json,config2.json" \
         --sessions "24jan01,24feb15" \
-        --particle-name ribosome \
-        --export-user-id relion \
-        --export-session-id 99
+        --name ribosome \
+        --user-id relion \
+        --session-id 99
     ```
     
     Useful for visualization in ChimeraX or training segmentation models.

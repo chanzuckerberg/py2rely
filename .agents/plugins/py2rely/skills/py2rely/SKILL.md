@@ -256,7 +256,8 @@ py2rely export star2copick -p Refine3D/job010/run_data.star \
     --name ribosome --user-id relion --session-id 99
 ```
 `--configs` and `--sessions` are comma-separated lists in matching order, one CoPick config per
-session. `--suffix` (default `_Vol`) is appended to run names. Pass `--suffix=""` for none.
+session. `--prefix` and `--suffix` (both empty by default) are added
+around run names. Pass `--suffix _Vol` if the CoPick runs end in `_Vol`.
 CoPick names must not contain underscores, so use dashes in `--name` and `--user-id`.
 
 See [reference.md](reference.md) for the full flag list of each command.

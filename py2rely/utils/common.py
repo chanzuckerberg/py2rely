@@ -56,8 +56,11 @@ def add_submitit_options(func):
             help='GPU architecture constraint for the Slurm job. Provide a single architecture (e.g. a100) or multiple options( e.g. "a100|h100"). Defaults is no constraint.',
             callback=validate_gpu_constraint),
         click.option(
-            '--cpu-constraint', '-cc', type=str, default='4,16',
-            help='Number of CPUs and mem-per-cpu to requested. (e.g., "4,16" for 4 CPUs and 16GB per CPU)'),
+            '--cpu-constraint', '-cc', type=str, default='16,8',
+            help='CPUs and mem-per-cpu to reserve for each CPU job. (e.g., "16,8" for 16 CPUs and 8GB '
+                 'per CPU, i.e. 128GB total). nr_mpi/nr_threads come from sta_parameters.json; ranks '
+                 'are capped so the job oversubscribes this reservation by at most 5x. Memory scales '
+                 'with box size (~box^3); raise the budget for boxes much above 400.'),
         click.option(
             '--timeout', '-t', type=int, default=48,
             help="SLURM job timeout per trial when using submitit (hours)"),

@@ -195,7 +195,11 @@ def check_gpus(
         return None
 
     # Strip brackets if user included them (we'll re-add if needed)
-    gpu_constraint = _strip_brackets(gpu_constraint)
+    if gpu_constraint[0] == "[" and gpu_constraint[-1] == "]":
+        hard_constraint = True
+        gpu_constraint = _strip_brackets(gpu_constraint)
+    else:
+        hard_constraint = False
 
     tokens, _ = _parse_constraint(gpu_constraint)
     if not tokens:
@@ -222,7 +226,10 @@ def check_gpus(
     if len(valid) == 1:
         return valid[0]
 
-    return f"[{'|'.join(valid)}]"
+    if hard_constraint:
+        return f"[{'|'.join(valid)}]"
+    else:
+        return f"{'|'.join(valid)}"
 
 ############################### Node Estimation Functions ###################################
 

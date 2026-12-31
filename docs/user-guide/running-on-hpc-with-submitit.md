@@ -83,7 +83,7 @@ py2rely pipelines sta \
     --submitit True \
     --num-gpus 4 \
     --gpu-constraint "a100|h100" \
-    --cpu-constraint 8,32 \
+    --cpu-constraint 16,8 \
     --timeout 72
 ```
 
@@ -93,7 +93,7 @@ py2rely pipelines sta \
     | `--submitit` | `-s` | Use Submitit to submit jobs to SLURM | `False` |
     | `--num-gpus` | `-ng` | Number of GPUs per GPU job (must be even) | `4` |
     | `--gpu-constraint` | `-gc` | GPU type(s), e.g. `a100` or `a100\|h100` | none |
-    | `--cpu-constraint` | `-cc` | CPUs and memory: `"ncpus,mem_gb_per_cpu"` | `4,16` |
+    | `--cpu-constraint` | `-cc` | CPUs and memory: `"ncpus,mem_gb_per_cpu"` | `16,8` |
     | `--timeout` | `-t` | Time limit for each pipeline step (in hours) | `48` |
 
 !!! tip "Multiple GPU types"

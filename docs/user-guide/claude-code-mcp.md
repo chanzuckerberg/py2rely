@@ -398,6 +398,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
     | `routines select` | Select particles from chosen classes after Class2D or Class3D |
     | `export star2copick` | Export a RELION particles star file back into CoPick |
     | `pipelines sta` | Run the full STA pipeline (use `--submitit True` for SLURM) |
+    | `pipelines bin1` | Run/rerun the bin1 high-resolution refinement stage standalone (use `--submitit True` for SLURM) |
     | `pipelines polish` | Run the frame-based polishing pipeline (use `--submitit True` for SLURM) |
 
 ??? note "py2rely-slurm commands (generate .sh scripts)"

@@ -72,7 +72,7 @@ click.rich_click.OPTION_GROUPS = {
     "py2rely prepare relion5-parameters": [
         {
             "name": "I/O",
-            "options": ["--tilt-series", "--particles", "--tilt-series-pixel-size", "--output"]
+            "options": ["--tilt-series", "--particles", "--motion", "--tilt-series-pixel-size", "--output"]
         },
         {
             "name": "Particle",

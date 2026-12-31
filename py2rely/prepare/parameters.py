@@ -33,6 +33,7 @@ class ImportCoordinates(BaseModel):
 
 class InitialModel(BaseModel):
     in_tomograms: str
+    in_trajectories: Optional[str] = None
     use_direct_entries: str
     nr_iter: int
     nr_classes: int
@@ -47,25 +48,29 @@ class InitialModel(BaseModel):
 
 class Reconstruct(BaseModel):
     in_tomograms: Optional[str] = None
+    in_trajectories: Optional[str] = None
     in_particles: Optional[str] = None
     do_use_direct_entries: str
     crop_size: int
     point_group: str
     nr_threads: int
+    nr_mpi: int = 3
     mpi_command: str
 
 class PseudoSubtomo(BaseModel):
     in_tomograms: str
+    in_trajectories: Optional[str] = None
     in_particles: str
     do_use_direct_entries: str
     crop_size: int
     do_float16: str
     do_output_2dstacks: Optional[str] = None
     nr_threads: int
-    nr_mpi: int
+    nr_mpi: int = 3
 
 class Refine3D(BaseModel):
     in_tomograms: str
+    in_trajectories: Optional[str] = None
     ref_correct_greyscale: str
     use_direct_entries: str
     ini_high: int
@@ -85,6 +90,7 @@ class Refine3D(BaseModel):
     use_gpu: str
     gpu_ids: str
     nr_threads: int
+    nr_mpi: int = 3
     mpi_command: str
     # Inverted in pipeliner: "yes" suppresses --dont_combine_weights_via_disc, whose
     # in-memory combine is implicated in the relion_refine heap abort (upstream #1308).
@@ -93,6 +99,7 @@ class Refine3D(BaseModel):
 
 class Class3D(BaseModel):
     in_tomograms: str
+    in_trajectories: Optional[str] = None
     use_direct_entries: str
     ref_correct_greyscale: str
     ini_high: int
@@ -115,6 +122,7 @@ class Class3D(BaseModel):
     use_gpu: str
     gpu_ids: str
     nr_threads: int
+    nr_mpi: int = 3
     mpi_command: str
     do_combine_thru_disc: str = "yes"
     sigma_tilt: int
@@ -132,6 +140,7 @@ class MaskCreate(BaseModel):
 class CtfRefine(BaseModel):
     model_config = {"populate_by_name": True}
     in_tomograms: str
+    in_trajectories: Optional[str] = None
     use_direct_entries: str
     do_defocus: str
     focus_range: float
@@ -139,16 +148,19 @@ class CtfRefine(BaseModel):
     lambda_param: float = Field(alias="lambda") 
     do_scale: str
     do_frame_scale: str
-    nr_threads: int    
+    nr_threads: int
+    nr_mpi: int = 3
 
 class BayesianPolish(BaseModel):
     in_tomograms: str
+    in_trajectories: Optional[str] = None
     use_direct_entries: str
     max_error: float
     do_motion: str
     sigma_vel: float
     sigma_div: float
-    nr_threads: int    
+    nr_threads: int
+    nr_mpi: int = 3
 
 class ProcessingConfigRelion4(BaseModel):
     resolutions: ResolutionParameters

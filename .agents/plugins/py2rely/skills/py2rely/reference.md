@@ -40,18 +40,19 @@ input/aligned_tilt_series.star] · `-sm/--skip-missing` BOOL [False]
 
 ### prepare relion5-parameters
 - I/O: `-ts/--tilt-series` [input/tiltSeries/aligned_tilt_series.star] · `-p/--particles`
-  [input/full_picks.star] · `-ps/--tilt-series-pixel-size` [1.54] · `-o/--output` [sta_parameters.json]
+  [input/full_picks.star] · `-mo/--motion` (optional `motion.star`, applied to every job) ·
+  `-ps/--tilt-series-pixel-size` [1.54] · `-o/--output` [sta_parameters.json]
 - Particle: `-s/--symmetry` [C1] · `-pd/--protein-diameter` [290] · `-lp/--low-pass` [50] (Å, for the
   reference template)
 - Pipeline: `-dg/--denovo-generation` BOOL [False] · `-bs/--box-scaling` [2.0] · `-nc/--nclasses` [1] ·
   `-nim/--ninit-models` [1] · `-bl/--binning-list` [4,2,1]
-- Compute: `-nj/--nthreads` [8] · `-np/--nprocesses` (needed when not running through SLURM) ·
+- Compute: `-nj/--nthreads` [8] · `-np/--nprocesses` [3] (MPI ranks per CPU job; GPU jobs use GPUs + 1) ·
   `-md/--max-dose` [-1] (e-/Å², for extraction)
 
 ### prepare relion5-pipeline
 Writes a SLURM script for the whole STA pipeline. Same pipeline flags as `pipelines sta`, plus
 `-ndays/--num-days` [14] · `-ng/--num-gpus` [4] · `-gc/--gpu-constraint` · `-cc/--cpu-constraint`
-[4,16] · `-t/--timeout` [48] · `--new-pipeline` BOOL [True]
+[16,8] · `-t/--timeout` [48] · `--new-pipeline` BOOL [True]
 
 ### prepare template
 `*-i/--input` (MRC map) · `-ivs/--input-voxel-size` (default: MRC header) · `*-ovs/--output-voxel-size`
@@ -81,7 +82,7 @@ Interactive GUIs for browsing and exporting Class2D jobs (web: `-s/--server` [12
 
 ## pipelines
 
-All three take the submitit options: `-s/--submitit` BOOL [False] (write `--submitit True`) · `-cc/--cpu-constraint` [4,16]
+All three take the submitit options: `-s/--submitit` BOOL [False] (write `--submitit True`) · `-cc/--cpu-constraint` [16,8]
 (CPUs,GB-per-CPU) · `-gc/--gpu-constraint` (e.g. `a100` or `"a100|h100"`) · `-ng/--num-gpus` [4] ·
 `-t/--timeout` [48] (hours)
 
@@ -147,7 +148,7 @@ Select job in the pipeline)
 ### export star2copick
 `*-p/--particles` · `*-c/--configs` (comma list, one per session) · `*-s/--sessions` (comma list,
 matching `rlnTomoName`) · `*-n/--name` · `-uid/--user-id` [relion] · `-sid/--session-id` [99] ·
-`--suffix` [_Vol] · `-x/--dim-x` [4096] · `-y/--dim-y` [4096] · `-z/--dim-z` [1200]
+`--prefix` [""] · `--suffix` [""] (CoPick run = prefix + run + suffix) · `-x/--dim-x` [4096] · `-y/--dim-y` [4096] · `-z/--dim-z` [1200]
 
 ### export class2star
 `*-p/--parameter` · `*-cj/--class-job` [job001] · `*--export-classes` (comma list) · `*--export-path`
