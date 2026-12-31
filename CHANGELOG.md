@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.1](https://github.com/chanzuckerberg/py2rely/compare/py2rely-v0.8.0...py2rely-v0.8.1) (2026-12-31)
+
+
+### 🐞 Bug Fixes
+
+* default star2copick --suffix to empty ([3583593](https://github.com/chanzuckerberg/py2rely/commit/3583593ef3a68f227e5a0f468339782d34fce090))
+* size direct runs from available CPUs and enforce the auto-refine cap ([4092647](https://github.com/chanzuckerberg/py2rely/commit/4092647c39abf6206e145f44b32b75df04ad2c58))
+* submitit resource sizing, bin1 --submitit, and star2copick run names ([2ca1c6e](https://github.com/chanzuckerberg/py2rely/commit/2ca1c6eef19259877b0025d51fdc39062abf9dad))
+* submitit resource sizing, bin1 --submitit, and star2copick run names ([55a1ca8](https://github.com/chanzuckerberg/py2rely/commit/55a1ca846c950ad94639973b6c6ec275350ab373))
+
+
+### 📝 Documentation
+
+* update star2copick suffix default in the agent skill ([5dade0f](https://github.com/chanzuckerberg/py2rely/commit/5dade0fcd4384b94f9187037538d1bed6755eeec))
+
 ## [0.8.0](https://github.com/chanzuckerberg/py2rely/compare/py2rely-v0.7.1...py2rely-v0.8.0) (2026-12-31)
 
 
