@@ -1,6 +1,6 @@
-# Claude Code / Claude Desktop Integration
+# AI Agent Integration
 
-`py2rely mcp` starts a [Model Context Protocol (MCP)](https://modelcontextprotocol.io) server that connects Claude Code or Claude Desktop directly to your STA workflows. Claude can inspect available commands, prepare input files, read class average galleries, generate SLURM submission scripts, and walk you through the full pipeline — all from a conversation.
+py2rely can be connected to AI coding agents such as Claude Code, Codex, and other agents that support skills or the [Model Context Protocol (MCP)](https://modelcontextprotocol.io), so they can drive your STA workflows from a conversation. The agent can inspect available commands, prepare input files, read class average galleries, generate SLURM submission scripts, and walk you through the full pipeline. The examples below use Claude, but every agent gets the same instructions.
 
 ---
 
@@ -26,7 +26,7 @@ Once connected, you can describe what you want in plain language and Claude hand
 
     ---
 
-    Calls `get_class2d_summary_pdf`, reads the gallery PDF with its vision capabilities, and recommends which classes show real particle signal versus noise or junk.
+    Finds (or generates) the class gallery PDF, reads it with its vision capabilities, and recommends which classes show real particle signal versus noise or junk.
 
 -   :material-lightning-bolt:{ .lg .middle } **Run fast steps for you**
 
@@ -38,7 +38,7 @@ Once connected, you can describe what you want in plain language and Claude hand
 
     ---
 
-    For `slab slabpick`, `slab class2d`, and `routines class3d`, produces a ready-to-submit `.sh` script for you to `sbatch` yourself.
+    For `slab slabpick`, `slab class2d`, and the `routines` jobs (`class3d`, `refine3d`, `reconstruct`, `extract-subtomo`), produces a ready-to-submit `.sh` script for you to `sbatch` yourself.
 
 </div>
 
@@ -59,7 +59,55 @@ Once connected, you can describe what you want in plain language and Claude hand
 
 ## Setup
 
-Run `py2rely mcp install` once from the terminal. It automatically registers the server in the right config file — you never need to start the server manually.
+There are two pieces, and the plugin gives you both:
+
+- **The py2rely skill.** A pair of Markdown files that teach the agent the py2rely workflows: the step order, which commands it may run, the flags that are easy to get wrong, and an example for each step. It follows the open [Agent Skills](https://agentskills.io) format, so the same files work in Claude Code, Codex, and any other agent that supports skills.
+- **The py2rely MCP server.** A small tool that lets an agent run py2rely commands: it lists them, fetches their `--help`, executes them, and locates the Class2D gallery PDF.
+
+### Option 1: Install the plugin from inside your agent
+
+py2rely publishes a plugin marketplace from its GitHub repository, so you can install without leaving your agent session.
+
+=== "Claude Code"
+
+    ```
+    /plugin marketplace add chanzuckerberg/py2rely
+    /plugin install py2rely@py2rely
+    ```
+
+=== "Codex"
+
+    ```bash
+    codex plugin marketplace add chanzuckerberg/py2rely
+    codex plugin add py2rely@py2rely
+    ```
+
+    Or run `/plugins` inside a Codex session and install **py2rely** from the list.
+
+Start a new agent session to pick up the changes. The skill activates automatically when you mention py2rely, RELION, sub-tomogram averaging, slabs, or class averages. In Claude Code you can also invoke it explicitly with `/py2rely:py2rely`.
+
+To update later, refresh the marketplace and then the installed plugin. Run these in your shell, then start a new agent session:
+
+=== "Claude Code"
+
+    ```bash
+    claude plugin marketplace update py2rely
+    claude plugin update py2rely@py2rely
+    ```
+
+=== "Codex"
+
+    ```bash
+    codex plugin marketplace upgrade py2rely
+    codex plugin add py2rely@py2rely
+    ```
+
+!!! note "Make sure py2rely is on your `PATH`"
+    The plugin doesn't install py2rely itself. The agent runs the `py2rely` command in its shell, and the plugin starts the MCP server with it too. Launch your agent from a terminal where your py2rely environment is active, so `py2rely --help` works there.
+
+### Option 2: Register only the MCP server
+
+If you don't want the plugin, or you use Claude Desktop, `py2rely mcp install` registers the MCP server on its own. You never need to start the server manually. Skip this if you installed the plugin, or the server will be registered twice.
 
 === "Claude Code (project)"
 
@@ -102,6 +150,11 @@ To remove it:
 ```bash
 py2rely mcp uninstall --server-name py2rely
 ```
+
+For an agent that reads skills from another location, copy the skill folder (`.agents/plugins/py2rely/skills/py2rely` in the repository) there. It's just `SKILL.md` and `reference.md`. For any other MCP client, point it at `py2rely mcp start` (stdio).
+
+!!! tip "Pair it with copick"
+    `py2rely mcp install` also registers [copick-mcp](https://github.com/copick/copick-mcp), which gives the agent direct access to your CoPick project's runs, picks, segmentations, and tomograms. With the plugin, register it yourself with `copick setup mcp --target code-global` (or `--target code-project`).
 
 ---
 
@@ -147,8 +200,9 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     ```bash
     py2rely slab class2d \
+        --particles slabs/particles_relion.star \
         --particle-diameter 300 \
-        --num-classes 50
+        --nr-classes 50
     ```
 
     !!! tip "Want a SLURM script instead?"
@@ -158,7 +212,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     > *"Class2D is done. Show me the class averages and suggest which to keep."*
 
-    Claude calls `get_class2d_summary_pdf`, reads the gallery PDF with its vision capabilities, and replies with something like:
+    Claude locates the gallery PDF (generating it with `py2rely slab summary` if needed), reads it with its vision capabilities, and replies with something like:
 
     > *"I can see 50 classes. Classes 3, 7, 12, and 18 show clear ribosomal features with well-defined density. Classes 1, 4, and 9 appear to be carbon edge or ice contamination. I'd suggest keeping classes 3, 7, 12, 18, 22, and 31 — want me to run the selection?"*
 
@@ -182,7 +236,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
     ```bash
     rln_map_particles \
         --rln_file Select/job002/particles.star \
-        --map_file stack/particle_map.csv \
+        --map_file slabs/particle_map.csv \
         --particle_name ribosome \
         --user_id octopi \
         --session_id 1 \
@@ -210,7 +264,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
         -x 4096 -y 4096 -z 1200
     ```
 
-    This writes `input/24jan01_virus_like_particle.star`.
+    This writes `input/24jan01_virus-like-particle.star`.
 
     **Step 2 — Import tilt series**
 
@@ -220,11 +274,12 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     ```bash
     py2rely prepare tilt-series \
-        --aretomo-dir /data/aretomo_output \
+        --base-project /data/aretomo_output \
+        --session 24jan01 \
         --pixel-size 1.54
     ```
 
-    This writes `input/tiltSeries/aligned_tilt_series.star`.
+    This writes `input/24jan01_tiltSeries/aligned_tilt_series.star`.
 
     **Step 3 — Prepare the parameters JSON**
 
@@ -234,8 +289,8 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     ```bash
     py2rely prepare relion5-parameters \
-        -p input/24jan01_virus_like_particle.star \
-        -ts input/tiltSeries/aligned_tilt_series.star \
+        -p input/24jan01_virus-like-particle.star \
+        -ts input/24jan01_tiltSeries/aligned_tilt_series.star \
         -ps 1.54 \
         -pd 290 \
         -s C1 \
@@ -260,7 +315,7 @@ When you start a conversation, Claude will first ask which workflow you want to 
     py2rely pipelines sta \
         --parameter sta_parameters.json \
         --reference-template reference.mrc \
-        --submitit \
+        --submitit True \
         --num-gpus 4
     ```
 
@@ -275,8 +330,10 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     ```bash
     py2rely routines class3d \
+        --particles Refine3D/job024/run_data.star \
         --parameter sta_parameters.json \
-        --nclasses 4
+        --reference Refine3D/job024/run_class001.mrc \
+        --nr-classes 4
     ```
 
     !!! tip "Want a SLURM script instead?"
@@ -290,10 +347,8 @@ When you start a conversation, Claude will first ask which workflow you want to 
 
     ```bash
     py2rely routines select \
-        --parameter sta_parameters.json \
-        --class-job job001 \
-        --keep-classes 2 \
-        --best-class 2
+        -p Class3D/job025/run_it015_data.star \
+        -c 2
     ```
 
     !!! warning "Class selection is a human step"
@@ -310,9 +365,9 @@ When you start a conversation, Claude will first ask which workflow you want to 
         --particles Refine3D/job024/run_data.star \
         --configs /data/config.json \
         --sessions 24jan01 \
-        --particle-name virus-like-particle \
-        --export-user-id relion \
-        --export-session-id 1
+        --name virus-like-particle \
+        --user-id relion \
+        --session-id 1
     ```
 
 ---
@@ -330,14 +385,20 @@ When you start a conversation, Claude will first ask which workflow you want to 
     | `prepare combine-tilt-series` | Combine multiple tilt series STAR files |
     | `prepare filter-unused-tilts` | Remove tilts not referenced by any particle |
     | `prepare relion5-parameters` | Generate a `sta_parameters.json` config file |
-    | `prepare relion5-pipeline` | Initialize a RELION pipeline from a parameters file |
-    | `prepare create-template` | Create a template from an MRC map |
+    | `prepare relion5-pipeline` | Generate a SLURM script that runs the STA pipeline from a parameters file |
+    | `prepare template` | Create a template from an MRC map |
     | `slab class2d` | Run RELION Class2D on slab projections (direct, blocking) |
     | `slab summary` | Generate a PDF gallery of 2D class averages for inspection |
+    | `routines extract` | Extract pseudo sub-tomograms from tilt-series data |
+    | `routines reconstruct` | Back-project aligned sub-tomograms to produce a 3D map |
+    | `routines refine3d` | Run RELION gold-standard 3D auto-refinement |
+    | `routines class3d` | Run a single RELION Class3D job |
+    | `routines mask-create` | Build a soft solvent mask from a reconstructed map |
+    | `routines post-process` | Apply FSC-based post-processing to a pair of half-maps |
     | `routines select` | Select particles from chosen classes after Class2D or Class3D |
     | `export star2copick` | Export a RELION particles star file back into CoPick |
-    | `pipelines sta` | Run the full STA pipeline (use `--submitit` for SLURM) |
-    | `pipelines polish` | Run the frame-based polishing pipeline (use `--submitit` for SLURM) |
+    | `pipelines sta` | Run the full STA pipeline (use `--submitit True` for SLURM) |
+    | `pipelines polish` | Run the frame-based polishing pipeline (use `--submitit True` for SLURM) |
 
 ??? note "py2rely-slurm commands (generate .sh scripts)"
 
@@ -346,6 +407,9 @@ When you start a conversation, Claude will first ask which workflow you want to 
     | `slab slabpick` | `slabpick.sh` — runs `make_minislabs` + `normalize_stack` |
     | `slab class2d` | `class2d.sh` — runs RELION Class2D |
     | `routines class3d` | `class3d.sh` — runs RELION Class3D |
+    | `routines refine3d` | `refine3d.sh` — runs RELION Refine3D |
+    | `routines reconstruct` | `reconstruct-particle.sh` — runs RELION ReconstructParticle |
+    | `routines extract-subtomo` | `extract-subtomo.sh` — runs pseudo sub-tomogram extraction |
 
 ??? note "slabpick tools"
 

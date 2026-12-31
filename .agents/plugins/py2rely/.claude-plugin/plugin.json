@@ -1,0 +1,12 @@
+{
+  "name": "py2rely",
+  "description": "Build, explain, and run py2rely commands for RELION sub-tomogram averaging (STA) and 2D slab classification in cryo-electron tomography (cryo-ET) on CoPick projects.",
+  "author": {
+    "name": "chanzuckerberg",
+    "url": "https://github.com/chanzuckerberg"
+  },
+  "homepage": "https://chanzuckerberg.github.io/py2rely/",
+  "repository": "https://github.com/chanzuckerberg/py2rely",
+  "license": "MIT",
+  "keywords": ["cryo-et", "relion", "sub-tomogram-averaging", "copick", "slurm"]
+}

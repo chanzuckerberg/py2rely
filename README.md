@@ -2,6 +2,7 @@
 [![License](https://img.shields.io/pypi/l/py2rely.svg?color=green)](https://github.com/chanzuckerberg/py2rely/raw/main/LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/py2rely.svg?color=green)](https://pypi.org/project/py2rely/)
 [![Python Version](https://img.shields.io/pypi/pyversions/py2rely.svg?color=green)](https://www.python.org/)
+[![Preprint](https://img.shields.io/badge/preprint-Research%20Square-blue)](https://www.researchsquare.com/article/rs-10374846/v1)
 
 Pythonic to Relion interface for streamlined sub-tomogram averaging on SLURM HPC clusters.
 
@@ -16,6 +17,7 @@ py2rely simplifies and accelerates the execution of RELION-based sub-tomogram av
 * 🧭 Tilt series-aware: Direct input of alignment and metadata from AreTomo processing pipelines.
 * 🚀 SLURM-native execution: Jobs are launched, monitored, and managed directly on HPC SLURM environments.
 * 🧠 Validation-ready: Quickly test new particle picking algorithms and assess their reconstruction outcomes with minimal setup.
+* 🤖 Agentic support: Drive the full workflow from Claude Code, Codex, and other AI coding agents with the bundled skill and MCP server.
 
 ## 🚀 Getting Started
 
@@ -29,6 +31,7 @@ pip install py2rely
 ## 📚 Documentation 
 
 For comprehensive guides, usage examples, and API references, visit the [documentation](https://chanzuckerberg.github.io/py2rely/).
+To drive py2rely from Claude Code, Codex, or other AI coding agents, see the [agent guide](https://chanzuckerberg.github.io/py2rely/user-guide/claude-code-mcp/).
 
 ## 🤝 Contributing 
 

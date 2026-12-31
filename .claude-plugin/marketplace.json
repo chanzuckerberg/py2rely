@@ -1,0 +1,18 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "py2rely",
+  "description": "Agent skills for py2rely, RELION sub-tomogram averaging workflows for cryo-electron tomography",
+  "owner": {
+    "name": "chanzuckerberg",
+    "url": "https://github.com/chanzuckerberg"
+  },
+  "plugins": [
+    {
+      "name": "py2rely",
+      "description": "Build, explain, and run py2rely commands for RELION sub-tomogram averaging and 2D slab classification on CoPick projects.",
+      "source": "./.agents/plugins/py2rely",
+      "category": "productivity",
+      "homepage": "https://chanzuckerberg.github.io/py2rely/"
+    }
+  ]
+}

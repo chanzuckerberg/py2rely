@@ -1,0 +1,25 @@
+{
+  "name": "py2rely",
+  "description": "Build, explain, and run py2rely commands for RELION sub-tomogram averaging (STA) and 2D slab classification in cryo-electron tomography (cryo-ET) on CoPick projects.",
+  "author": {
+    "name": "chanzuckerberg"
+  },
+  "homepage": "https://chanzuckerberg.github.io/py2rely/",
+  "repository": "https://github.com/chanzuckerberg/py2rely",
+  "license": "MIT",
+  "keywords": ["cryo-et", "relion", "sub-tomogram-averaging", "copick", "slurm"],
+  "skills": "./skills",
+  "interface": {
+    "displayName": "py2rely",
+    "shortDescription": "RELION sub-tomogram averaging for cryo-ET",
+    "longDescription": "Teaches the agent the py2rely workflows: 2D slab classification to clean up picks, and 3D sub-tomogram averaging from CoPick coordinates and AreTomo tilt series through RELION 5, on a workstation or a SLURM cluster. Requires the py2rely Python package (pip install py2rely) on your PATH.",
+    "developerName": "chanzuckerberg",
+    "category": "Research",
+    "capabilities": [],
+    "websiteURL": "https://chanzuckerberg.github.io/py2rely/",
+    "defaultPrompt": [
+      "Clean up my ribosome picks with 2D slab classification",
+      "Build a py2rely STA pipeline command for my CoPick project"
+    ]
+  }
+}
