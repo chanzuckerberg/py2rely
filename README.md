@@ -2,6 +2,7 @@
 [![License](https://img.shields.io/pypi/l/py2rely.svg?color=green)](https://github.com/chanzuckerberg/py2rely/raw/main/LICENSE)
 [![PyPI](https://img.shields.io/pypi/v/py2rely.svg?color=green)](https://pypi.org/project/py2rely/)
 [![Python Version](https://img.shields.io/pypi/pyversions/py2rely.svg?color=green)](https://www.python.org/)
+[![Preprint](https://img.shields.io/badge/preprint-Research%20Square-blue)](https://www.researchsquare.com/article/rs-10374846/v1)
 
 Pythonic to Relion interface for streamlined sub-tomogram averaging on SLURM HPC clusters.
 
@@ -27,20 +28,10 @@ py2rely is availableon PyPI and can be installed using pip:
 pip install py2rely
 ```
 
-### AI coding agents
-
-You can also let an AI coding agent build and run these commands for you. py2rely ships a skill and MCP server for Claude Code, Codex, and other agents. In Claude Code:
-
-```
-/plugin marketplace add chanzuckerberg/py2rely
-/plugin install py2rely@py2rely
-```
-
-See the [agent guide](https://chanzuckerberg.github.io/py2rely/user-guide/claude-code-mcp/) for Codex and MCP-only setup.
-
 ## 📚 Documentation 
 
 For comprehensive guides, usage examples, and API references, visit the [documentation](https://chanzuckerberg.github.io/py2rely/).
+To drive py2rely from Claude Code, Codex, or other AI coding agents, see the [agent guide](https://chanzuckerberg.github.io/py2rely/user-guide/claude-code-mcp/).
 
 ## 🤝 Contributing 
 
